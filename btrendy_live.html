@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BTrendy</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=DM+Sans:wght@200;300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/firebase@8.10.1/firebase-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@8.10.1/firebase-auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@8.10.1/firebase-firestore.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@8.10.1/firebase-storage.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#080808;--bg2:#0f0f0f;--bg3:#161616;
+  --glass:rgba(255,255,255,0.04);--glass2:rgba(255,255,255,0.08);--glass3:rgba(255,255,255,0.13);
+  --gold:#c9a96e;--gold2:#e8c97e;--white:#f5f2ed;
+  --muted:rgba(245,242,237,0.5);--muted2:rgba(245,242,237,0.25);
+  --border:rgba(255,255,255,0.08);--borderg:rgba(201,169,110,0.3);
+  --red:#e05a5a;--green:#78dcc8;
+  --sp:cubic-bezier(0.34,1.56,0.64,1);--ease:cubic-bezier(0.4,0,0.2,1);
+}
+html,body{height:100%;background:#000;font-family:'DM Sans',sans-serif;overflow:hidden;color:var(--white)}
+.phone-wrap{display:flex;justify-content:center;align-items:center;min-height:100vh;background:radial-gradient(ellipse 90% 70% at 50% 10%,#1a1008,#000 65%)}
+.phone{width:390px;height:844px;background:var(--bg);border-radius:54px;overflow:hidden;position:relative;border:1px solid rgba(255,255,255,0.13);box-shadow:0 0 0 8px #000,0 60px 120px rgba(0,0,0,0.9),0 0 60px rgba(201,169,110,0.05)}
+.phone::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:120px;height:34px;background:#000;border-radius:0 0 20px 20px;z-index:200}
+.screen{position:absolute;inset:0;overflow:hidden;transition:opacity .35s var(--ease),transform .35s var(--ease)}
+.screen.off{opacity:0;pointer-events:none;transform:translateX(28px)}
+.screen.back{opacity:0;pointer-events:none;transform:translateX(-28px)}
+/* status */
+.sbar{position:absolute;top:0;left:0;right:0;height:50px;z-index:100;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 8px}
+.stime{font-size:15px;font-weight:500;letter-spacing:.02em}
+/* scrollable content */
+.scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden}
+.scroll::-webkit-scrollbar{display:none}
+/* header */
+.hdr{position:sticky;top:0;z-index:50;padding:52px 22px 14px;background:linear-gradient(to bottom,rgba(8,8,8,.97) 65%,transparent)}
+.hdr-row{display:flex;align-items:center;justify-content:space-between}
+.brand{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;letter-spacing:.12em;text-transform:uppercase}
+.hrow{display:flex;gap:10px}
+.ibtn{width:40px;height:40px;border-radius:50%;background:var(--glass2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px;transition:all .2s var(--sp);position:relative}
+.ibtn:active{transform:scale(.91);background:var(--glass3)}
+.badge{position:absolute;top:-1px;right:-1px;width:8px;height:8px;border-radius:50%;background:var(--gold);border:1px solid var(--bg)}
+/* bottom nav */
+.bnav{position:absolute;bottom:0;left:0;right:0;height:88px;z-index:100;background:linear-gradient(to top,rgba(8,8,8,.98) 60%,transparent);display:flex;align-items:center;justify-content:space-around;padding:0 4px 22px}
+.ni{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:8px 18px;border-radius:18px;transition:all .2s}
+.ni-icon{font-size:20px;color:var(--muted);transition:color .2s;line-height:1}
+.ni-label{font-size:9px;font-weight:400;color:var(--muted2);letter-spacing:.07em;text-transform:uppercase;transition:color .2s}
+.ni.on .ni-icon,.ni.on .ni-label{color:var(--gold)}
+.ni-dot{width:4px;height:4px;border-radius:50%;background:var(--gold);opacity:0;transition:opacity .2s}
+.ni.on .ni-dot{opacity:1}
+/* auth screen */
+#auth{background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 28px}
+.auth-logo{font-family:'Cormorant Garamond',serif;font-size:52px;font-weight:300;letter-spacing:.15em;text-transform:uppercase;margin-bottom:6px;text-align:center}
+.auth-sub{font-size:10px;font-weight:300;color:var(--gold);letter-spacing:.3em;text-transform:uppercase;margin-bottom:48px;text-align:center}
+.auth-tabs{display:flex;background:var(--glass);border:1px solid var(--border);border-radius:50px;padding:3px;margin-bottom:28px;width:100%}
+.atab{flex:1;padding:10px;text-align:center;border-radius:50px;font-size:12px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .2s;color:var(--muted)}
+.atab.on{background:var(--gold);color:#1a1008;font-weight:500}
+.finp{width:100%;background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px 16px;font-size:14px;color:var(--white);font-family:inherit;outline:none;margin-bottom:12px;transition:border-color .2s}
+.finp:focus{border-color:var(--borderg)}
+.finp::placeholder{color:var(--muted2)}
+.gbtn{width:100%;padding:16px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#1a1008;font-size:12px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;border:none;border-radius:50px;cursor:pointer;font-family:inherit;margin-top:6px;transition:all .2s var(--sp)}
+.gbtn:active{transform:scale(.97)}
+.gbtn:disabled{opacity:.5;cursor:default}
+.auth-err{font-size:12px;color:var(--red);text-align:center;margin-top:8px;min-height:18px}
+/* toast */
+.toast{position:absolute;top:56px;left:14px;right:14px;z-index:300;background:rgba(14,14,14,.95);backdrop-filter:blur(20px);border:1px solid var(--borderg);border-radius:16px;padding:12px 16px;display:flex;align-items:center;gap:10px;transform:translateY(-90px);opacity:0;transition:all .4s var(--sp)}
+.toast.show{transform:translateY(0);opacity:1}
+.tdot{width:7px;height:7px;border-radius:50%;background:var(--gold);flex-shrink:0;animation:pulse 1.4s infinite}
+.ttext{font-size:12px;font-weight:300}
+.ttext b{color:var(--gold);font-weight:400}
+/* home feed */
+#home{background:var(--bg)}
+.cats{display:flex;gap:7px;padding:0 20px 14px;overflow-x:auto}
+.cats::-webkit-scrollbar{display:none}
+.cpill{flex-shrink:0;padding:8px 16px;border-radius:50px;font-size:10px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border:1px solid var(--border);color:var(--muted);transition:all .2s var(--sp)}
+.cpill.on{background:var(--gold);color:#1a1008;border-color:var(--gold);font-weight:500}
+.masonry{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 9px 100px}
+.card{border-radius:20px;overflow:hidden;position:relative;cursor:pointer;background:var(--bg3);border:1px solid var(--border);transition:transform .25s var(--sp);animation:fadeUp .4s var(--ease) both}
+.card:active{transform:scale(.96)}
+.cimg{width:100%;background-size:cover;background-position:center top;position:relative}
+.cimg.r43{aspect-ratio:3/4}.cimg.r23{aspect-ratio:2/3}
+.cimg::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(8,8,8,.88) 0%,rgba(8,8,8,.1) 55%,transparent)}
+.cbody{position:absolute;bottom:0;left:0;right:0;padding:12px}
+.ctag{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);margin-bottom:3px}
+.ctitle{font-family:'Cormorant Garamond',serif;font-size:15px;font-weight:400;line-height:1.2;margin-bottom:7px}
+.crow{display:flex;align-items:center;justify-content:space-between}
+.cprice{font-size:12px;font-weight:200;color:var(--gold2)}
+.sbtn{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;transition:all .2s var(--sp)}
+.sbtn.saved{background:rgba(201,169,110,.2);color:var(--gold);border-color:var(--borderg)}
+.livebadge{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);padding:3px 9px;border-radius:50px;border:1px solid rgba(120,220,200,.22)}
+.ldot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 1.4s infinite}
+.ltext{font-size:8px;color:var(--green);letter-spacing:.1em;text-transform:uppercase}
+.empty-feed{grid-column:1/-1;text-align:center;padding:60px 20px;font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--muted2);font-style:italic;line-height:1.6}
+/* upload FAB */
+.fab{position:absolute;bottom:96px;right:20px;z-index:150;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--gold2));border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:24px;color:#1a1008;box-shadow:0 4px 20px rgba(201,169,110,.35);transition:all .25s var(--sp)}
+.fab:active{transform:scale(.9)}
+/* upload modal */
+.modal-bg{position:absolute;inset:0;z-index:160;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;transition:opacity .3s}
+.modal-bg.off{opacity:0;pointer-events:none}
+.modal-bg.off .modal-sheet{transform:translateY(100%)}
+.modal-sheet{background:var(--bg2);border-radius:28px 28px 0 0;padding:20px 22px 40px;max-height:88%;overflow-y:auto;transition:transform .35s var(--sp);width:100%}
+.modal-sheet::-webkit-scrollbar{display:none}
+.mhandle{width:36px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 20px}
+.msec{font-size:9px;color:var(--gold);letter-spacing:.2em;text-transform:uppercase;margin-bottom:8px;display:block}
+.mpick{width:100%;aspect-ratio:16/9;background:var(--glass);border:2px dashed var(--borderg);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;margin-bottom:16px;position:relative;overflow:hidden;transition:all .2s}
+.mpick:active{background:var(--glass2)}
+.mpick-preview{position:absolute;inset:0;background-size:cover;background-position:center;border-radius:16px}
+.mpick-icon{font-size:32px;margin-bottom:8px}
+.mpick-text{font-size:12px;color:var(--muted);font-weight:300}
+.uprog-wrap{width:100%;height:3px;background:var(--border);border-radius:2px;margin-bottom:16px;display:none}
+.uprog-bar{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:2px;width:0;transition:width .3s}
+/* detail */
+#detail{background:var(--bg)}
+.d-scroll{position:absolute;inset:0;overflow-y:auto}
+.d-scroll::-webkit-scrollbar{display:none}
+.d-hero{position:relative;height:480px;overflow:hidden;flex-shrink:0}
+.d-img{width:100%;height:100%;background-size:cover;background-position:center top}
+.d-img::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,var(--bg) 0%,transparent 55%)}
+.d-topbar{position:absolute;top:0;left:0;right:0;padding:52px 18px 0;display:flex;align-items:center;justify-content:space-between;z-index:10}
+.backbtn{width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.45);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;transition:all .2s var(--sp)}
+.backbtn:active{transform:scale(.9)}
+.d-info{padding:16px 20px;margin-top:-50px;position:relative;z-index:5}
+.d-brand{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.d-name{font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:300;line-height:1.1;margin-bottom:8px}
+.d-meta{display:flex;gap:14px;margin-bottom:14px}
+.d-stat{font-size:12px;color:var(--muted)}
+.d-desc{font-size:13px;font-weight:300;color:var(--muted);line-height:1.75;margin-bottom:22px}
+.sec-ttl{font-size:9px;color:var(--gold);letter-spacing:.2em;text-transform:uppercase;margin-bottom:12px}
+.pcard{display:flex;gap:12px;padding:13px;background:var(--glass);border:1px solid var(--border);border-radius:16px;margin-bottom:10px;cursor:pointer;transition:all .2s var(--sp)}
+.pcard:active{background:var(--glass2);transform:scale(.98)}
+.pthumb{width:64px;height:64px;border-radius:12px;background-size:cover;background-position:center;flex-shrink:0;background-color:var(--bg3)}
+.pinfo{flex:1;min-width:0}
+.pbrand{font-size:8px;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);opacity:.8}
+.pname{font-size:13px;font-weight:300;margin:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pprice{font-size:12px;color:var(--gold2);font-weight:200}
+.buybtn{flex-shrink:0;padding:0 14px;height:32px;border-radius:50px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#1a1008;font-size:9px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;border:none;cursor:pointer;align-self:center;transition:all .2s var(--sp)}
+.buybtn:active{transform:scale(.93)}
+/* wishlist */
+#wishlist{background:var(--bg)}
+.wish-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 9px 100px}
+.wcard{border-radius:20px;overflow:hidden;position:relative;cursor:pointer;animation:fadeUp .35s var(--ease) both;transition:transform .2s var(--sp)}
+.wcard:active{transform:scale(.96)}
+.wimg{width:100%;aspect-ratio:3/4;background-size:cover;background-position:center top;position:relative}
+.wimg::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(8,8,8,.82) 0%,transparent 60%)}
+.wbody{position:absolute;bottom:0;left:0;right:0;padding:11px}
+.wname{font-family:'Cormorant Garamond',serif;font-size:14px;line-height:1.2}
+.wprice{font-size:11px;color:var(--gold2);font-weight:200;margin-top:3px}
+.wdel{position:absolute;top:9px;right:9px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer}
+/* profile */
+#profile{background:var(--bg)}
+.prof-hero{height:220px;background:linear-gradient(140deg,#1a1008,#0a0816,#0e1a14);position:relative;display:flex;align-items:flex-end;padding:0 22px 56px}
+.prof-cover-txt{font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:300;line-height:1}
+.p-av-wrap{position:absolute;bottom:-40px;left:22px}
+.p-av{width:80px;height:80px;border-radius:50%;border:3px solid var(--bg);background:linear-gradient(135deg,var(--gold),var(--green));display:flex;align-items:center;justify-content:center;font-size:26px;font-family:'Cormorant Garamond',serif;color:var(--bg);font-weight:600}
+.p-body{padding:52px 22px 20px}
+.p-name{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300}
+.p-handle{font-size:11px;color:var(--muted);margin-top:2px}
+.p-stats{display:flex;border:1px solid var(--border);border-radius:18px;overflow:hidden;margin:18px 0}
+.ps{flex:1;text-align:center;padding:14px 6px;border-right:1px solid var(--border)}
+.ps:last-child{border-right:none}
+.psn{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:300}
+.psl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:2px}
+.sign-out-btn{width:100%;padding:13px;background:var(--glass);border:1px solid var(--border);border-radius:50px;font-size:12px;color:var(--red);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;font-family:inherit;transition:all .2s;margin-top:8px}
+.sign-out-btn:active{background:var(--glass2)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;border-radius:12px;overflow:hidden;margin-top:16px}
+.pgrid-item{aspect-ratio:1;background-size:cover;background-position:center;cursor:pointer;transition:opacity .2s}
+.pgrid-item:active{opacity:.75}
+/* shimmer */
+.shimmer{background:linear-gradient(90deg,var(--bg3) 0%,rgba(255,255,255,.04) 50%,var(--bg3) 100%);background-size:200% 100%;animation:shim 1.5s infinite;border-radius:20px}
+/* keyframes */
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes heartpop{0%{transform:scale(1)}50%{transform:scale(1.5)}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<div class="phone-wrap">
+<div class="phone" id="phone">
+  <div class="sbar"><span class="stime" id="clk">9:41</span><span style="font-size:13px;opacity:.7">▲ ❙❙ 🔋</span></div>
+  <div class="toast" id="toast"><div class="tdot"></div><div class="ttext" id="ttext">Loading…</div></div>
+
+  <!-- AUTH -->
+  <div class="screen" id="auth">
+    <div class="auth-logo">btrendy</div>
+    <div class="auth-sub">Your aesthetic universe</div>
+    <div class="auth-tabs" id="atabs">
+      <div class="atab on" onclick="switchTab('login')">Sign In</div>
+      <div class="atab" onclick="switchTab('signup')">Create Account</div>
+    </div>
+    <input class="finp" id="aname" placeholder="Your name" style="display:none">
+    <input class="finp" id="aemail" type="email" placeholder="Email address">
+    <input class="finp" id="apass" type="password" placeholder="Password">
+    <button class="gbtn" id="authbtn" onclick="doAuth()">Sign In</button>
+    <div class="auth-err" id="aerr"></div>
+  </div>
+
+  <!-- HOME -->
+  <div class="screen off" id="home">
+    <div class="scroll" id="homeScroll">
+      <div class="hdr">
+        <div class="hdr-row">
+          <div class="brand">btrendy</div>
+          <div class="hrow">
+            <div class="ibtn" id="notifBtn">🔔<span class="badge"></span></div>
+            <div class="ibtn" onclick="goTo('profile')">👤</div>
+          </div>
+        </div>
+        <div class="cats" id="catRow"></div>
+      </div>
+      <div class="masonry" id="feedGrid"></div>
+    </div>
+    <button class="fab" onclick="openUpload()">＋</button>
+    <div class="bnav" id="bnav">
+      <div class="ni on" data-s="home" onclick="navTo('home',this)"><div class="ni-icon">⌂</div><div class="ni-label">Feed</div><div class="ni-dot"></div></div>
+      <div class="ni" data-s="wishlist" onclick="navTo('wishlist',this)"><div class="ni-icon">♡</div><div class="ni-label">Saved</div><div class="ni-dot"></div></div>
+      <div class="ni" data-s="profile" onclick="navTo('profile',this)"><div class="ni-icon">◻</div><div class="ni-label">Profile</div><div class="ni-dot"></div></div>
+    </div>
+  </div>
+
+  <!-- DETAIL -->
+  <div class="screen off" id="detail">
+    <div class="d-scroll" id="dscroll">
+      <div class="d-hero" id="dhero">
+        <div class="d-img" id="dimg"></div>
+        <div class="d-topbar">
+          <div class="backbtn" onclick="goBack()">←</div>
+          <div class="ibtn" id="dsavebtn" onclick="toggleDetailSave()">♡</div>
+        </div>
+      </div>
+      <div class="d-info" id="dinfo"></div>
+    </div>
+  </div>
+
+  <!-- WISHLIST -->
+  <div class="screen off" id="wishlist">
+    <div class="scroll">
+      <div class="hdr">
+        <div class="hdr-row"><div class="brand">Saved</div></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;font-weight:300" id="wishSub">Your moodboard</div>
+      </div>
+      <div class="wish-grid" id="wishGrid"></div>
+    </div>
+    <div class="bnav">
+      <div class="ni" data-s="home" onclick="navTo('home',this)"><div class="ni-icon">⌂</div><div class="ni-label">Feed</div><div class="ni-dot"></div></div>
+      <div class="ni on" data-s="wishlist"><div class="ni-icon">♡</div><div class="ni-label">Saved</div><div class="ni-dot"></div></div>
+      <div class="ni" data-s="profile" onclick="navTo('profile',this)"><div class="ni-icon">◻</div><div class="ni-label">Profile</div><div class="ni-dot"></div></div>
+    </div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="screen off" id="profile">
+    <div class="scroll">
+      <div class="prof-hero"><div class="prof-cover-txt">Creator<br>Studio</div></div>
+      <div class="p-av-wrap"><div class="p-av" id="pavatar">?</div></div>
+      <div class="p-body">
+        <div class="p-name" id="pname">—</div>
+        <div class="p-handle" id="phandle">—</div>
+        <div class="p-stats">
+          <div class="ps"><div class="psn" id="poutfits">0</div><div class="psl">Outfits</div></div>
+          <div class="ps"><div class="psn" id="psaves">0</div><div class="psl">Saves</div></div>
+          <div class="ps"><div class="psn" id="pviews">0</div><div class="psl">Views</div></div>
+        </div>
+        <div style="font-size:9px;color:var(--gold);letter-spacing:.2em;text-transform:uppercase;margin-bottom:10px">My Outfits</div>
+        <div class="pgrid" id="pgrid"></div>
+        <button class="sign-out-btn" onclick="signOut()">Sign Out</button>
+      </div>
+    </div>
+    <div class="bnav">
+      <div class="ni" data-s="home" onclick="navTo('home',this)"><div class="ni-icon">⌂</div><div class="ni-label">Feed</div><div class="ni-dot"></div></div>
+      <div class="ni" data-s="wishlist" onclick="navTo('wishlist',this)"><div class="ni-icon">♡</div><div class="ni-label">Saved</div><div class="ni-dot"></div></div>
+      <div class="ni on" data-s="profile"><div class="ni-icon">◻</div><div class="ni-label">Profile</div><div class="ni-dot"></div></div>
+    </div>
+  </div>
+
+  <!-- UPLOAD MODAL -->
+  <div class="modal-bg off" id="uploadModal">
+    <div class="modal-sheet">
+      <div class="mhandle"></div>
+      <label class="msec">Photo</label>
+      <div class="mpick" id="mpick" onclick="document.getElementById('fileIn').click()">
+        <div class="mpick-preview" id="mprev"></div>
+        <div class="mpick-icon" id="pickIcon">📸</div>
+        <div class="mpick-text" id="pickText">Tap to choose outfit photo</div>
+      </div>
+      <input type="file" id="fileIn" accept="image/*" style="display:none" onchange="previewFile(this)">
+      <div class="uprog-wrap" id="uprogWrap"><div class="uprog-bar" id="uprogBar"></div></div>
+      <label class="msec">Outfit Title</label>
+      <input class="finp" id="utitle" placeholder="e.g. Noir Reverie" style="margin-bottom:16px">
+      <label class="msec">Brand / Designer</label>
+      <input class="finp" id="ubrand" placeholder="e.g. Atelier Void" style="margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+        <div>
+          <label class="msec">Category</label>
+          <select class="finp" id="ucat" style="background:var(--glass)">
+            <option value="Luxe" style="background:#161616">Luxe</option>
+            <option value="Minimalist" style="background:#161616">Minimalist</option>
+            <option value="Street" style="background:#161616">Street</option>
+            <option value="Editorial" style="background:#161616">Editorial</option>
+            <option value="Y2K" style="background:#161616">Y2K</option>
+            <option value="Avant" style="background:#161616">Avant-garde</option>
+          </select>
+        </div>
+        <div>
+          <label class="msec">Price Range</label>
+          <input class="finp" id="uprice" placeholder="₹ 12,000">
+        </div>
+      </div>
+      <label class="msec">Description</label>
+      <textarea class="finp" id="udesc" rows="3" placeholder="Describe this look…" style="resize:none;margin-bottom:16px"></textarea>
+      <label class="msec">Hashtags (space separated)</label>
+      <input class="finp" id="utags" placeholder="#minimal #luxe #editorial" style="margin-bottom:20px">
+      <button class="gbtn" id="publishBtn" onclick="publishOutfit()">Publish to Feed →</button>
+      <button onclick="closeUpload()" style="width:100%;padding:13px;background:transparent;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit;margin-top:8px">Cancel</button>
+    </div>
+  </div>
+
+</div>
+</div>
+<script>
+// ─── FIREBASE INIT ───
+firebase.initializeApp({
+  apiKey:"AIzaSyA3qiTc13acsBvep3EJ5dAhN1opReeoBug",
+  authDomain:"btrendy234.firebaseapp.com",
+  projectId:"btrendy234",
+  storageBucket:"btrendy234.firebasestorage.app",
+  messagingSenderId:"1009974775248",
+  appId:"1:1009974775248:web:a04cc899e91926e0777dd5",
+  measurementId:"G-6KZVSHLKL4"
+});
+const auth = firebase.auth();
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+// ─── STATE ───
+var curUser = null;
+var curScreen = 'auth';
+var screenStack = [];
+var curOutfit = null;
+var feedUnsubscribe = null;
+var userSaves = new Set();
+var activeFilter = 'All';
+var allOutfits = [];
+var selectedFile = null;
+
+const CATS = ['All','Luxe','Minimalist','Street','Editorial','Y2K','Avant'];
+const GRADIENTS = [
+  'linear-gradient(155deg,#2a1a0a,#0a0816,#0e1a14)',
+  'linear-gradient(155deg,#1a0a00,#0e0020,#140a00)',
+  'linear-gradient(155deg,#040c1e,#0a0010,#0c1008)',
+  'linear-gradient(145deg,#1a1810,#080810,#100a18)',
+  'linear-gradient(150deg,#0a1830,#100418,#040c10)',
+  'linear-gradient(145deg,#1e1008,#0a0408,#081018)',
+];
+
+// ─── CLOCK ───
+function tick(){
+  const n=new Date();
+  document.getElementById('clk').textContent=n.getHours().toString().padStart(2,'0')+':'+n.getMinutes().toString().padStart(2,'0');
+}
+tick(); setInterval(tick,30000);
+
+// ─── AUTH STATE ───
+auth.onAuthStateChanged(async u=>{
+  curUser=u;
+  if(u){
+    await loadUserSaves();
+    await loadUserProfile();
+    startFeedListener();
+    goTo('home');
+    showToast(`Welcome back, <b>${u.displayName||'Trendsetter'}</b> ✦`);
+  } else {
+    if(feedUnsubscribe){feedUnsubscribe();feedUnsubscribe=null;}
+    showScreen('auth');
+    curScreen='auth';
+  }
+});
+
+// ─── AUTH ACTIONS ───
+var authMode='login';
+function switchTab(mode){
+  authMode=mode;
+  document.querySelectorAll('.atab').forEach((t,i)=>t.classList.toggle('on',(i===0&&mode==='login')||(i===1&&mode==='signup')));
+  document.getElementById('aname').style.display=mode==='signup'?'block':'none';
+  document.getElementById('authbtn').textContent=mode==='login'?'Sign In':'Create Account';
+  document.getElementById('aerr').textContent='';
+}
+async function doAuth(){
+  const btn=document.getElementById('authbtn');
+  const email=document.getElementById('aemail').value.trim();
+  const pass=document.getElementById('apass').value;
+  const name=document.getElementById('aname').value.trim();
+  const err=document.getElementById('aerr');
+  if(!email||!pass){err.textContent='Please fill in all fields.';return;}
+  btn.disabled=true; btn.textContent='Please wait…';
+  try{
+    if(authMode==='signup'){
+      if(!name){err.textContent='Enter your name.';btn.disabled=false;btn.textContent='Create Account';return;}
+      const cred=await auth.createUserWithEmailAndPassword(email,pass);
+      await cred.user.updateProfile({displayName:name});
+      await db.collection('users').doc(cred.user.uid).set({
+        displayName:name,email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),outfits:0,saves:0,views:0
+      });
+    } else {
+      await auth.signInWithEmailAndPassword(email,pass);
+    }
+  } catch(e){
+    err.textContent=e.message.replace('Firebase: ','').replace(/\(auth.*\)/,'').trim();
+    btn.disabled=false; btn.textContent=authMode==='login'?'Sign In':'Create Account';
+  }
+}
+function signOut(){auth.signOut();}
+
+// ─── USER SAVES ───
+async function loadUserSaves(){
+  if(!curUser) return;
+  const snap=await db.collection('saves').where('userId','==',curUser.uid).get();
+  userSaves=new Set(snap.docs.map(d=>d.data().outfitId));
+}
+async function toggleSave(e,id){
+  if(e) e.stopPropagation();
+  if(!curUser) return;
+  const key=curUser.uid+'_'+id;
+  const ref=db.collection('saves').doc(key);
+  if(userSaves.has(id)){
+    userSaves.delete(id);
+    await ref.delete();
+    await db.collection('outfits').doc(id).update({saves:firebase.firestore.FieldValue.increment(-1)});
+  } else {
+    userSaves.add(id);
+    await ref.set({userId:curUser.uid,outfitId:id,savedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    await db.collection('outfits').doc(id).update({saves:firebase.firestore.FieldValue.increment(1)});
+    showToast('Added to your <b>Moodboard</b> ♥');
+  }
+  renderFeed(activeFilter);
+  if(curOutfit&&curOutfit.id===id) document.getElementById('dsavebtn').textContent=userSaves.has(id)?'♥':'♡';
+}
+async function toggleDetailSave(){
+  if(!curOutfit) return;
+  await toggleSave(null,curOutfit.id);
+}
+
+// ─── FEED LISTENER (REAL-TIME) ───
+function startFeedListener(){
+  if(feedUnsubscribe) feedUnsubscribe();
+  feedUnsubscribe=db.collection('outfits').orderBy('createdAt','desc').onSnapshot(snap=>{
+    allOutfits=snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderFeed(activeFilter);
+    // toast for new uploads (not first load)
+    if(!snap.metadata.hasPendingWrites && snap.docChanges().some(c=>c.type==='added'&&!snap.metadata.fromCache)){
+      const newDoc=snap.docChanges().find(c=>c.type==='added');
+      if(newDoc&&allOutfits.length>1){
+        const d=newDoc.doc.data();
+        if(d.creatorId!==curUser?.uid) showToast(`<b>${d.creatorName||'Someone'}</b> just posted a new look ✦`);
+      }
+    }
+  });
+}
+
+function buildCats(){
+  const row=document.getElementById('catRow');
+  row.innerHTML=CATS.map(c=>`<div class="cpill${c===activeFilter?' on':''}" onclick="filterBy('${c}')">${c}</div>`).join('');
+}
+function filterBy(cat){
+  activeFilter=cat;
+  buildCats();
+  renderFeed(cat);
+}
+function renderFeed(filter){
+  buildCats();
+  const grid=document.getElementById('feedGrid');
+  const items=filter==='All'?allOutfits:allOutfits.filter(o=>o.category===filter);
+  if(items.length===0){
+    grid.innerHTML=`<div class="empty-feed">Be the first to post<br><span style="font-size:16px;opacity:.6">Tap + to upload your look</span></div>`;
+    return;
+  }
+  grid.innerHTML=items.map((o,i)=>{
+    const saved=userSaves.has(o.id);
+    const tall=i%5===0;
+    const bg=o.imageURL?`url('${o.imageURL}')`:(GRADIENTS[i%GRADIENTS.length]);
+    return `<div class="card${tall?' tall':''}" style="animation-delay:${i*.06}s" onclick="openDetail('${o.id}')">
+      <div class="cimg ${tall?'r23':'r43'}" style="background-image:${bg}">
+        ${i===0?`<div class="livebadge"><div class="ldot"></div><span class="ltext">Live</span></div>`:''}
+      </div>
+      <div class="cbody">
+        <div class="ctag">${o.brand||''} · ${o.category||''}</div>
+        <div class="ctitle">${o.title||'Untitled'}</div>
+        <div class="crow">
+          <span class="cprice">${o.price||''}</span>
+          <div class="sbtn${saved?' saved':''}" onclick="toggleSave(event,'${o.id}')">${saved?'♥':'♡'}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── DETAIL ───
+function openDetail(id){
+  const o=allOutfits.find(x=>x.id===id);
+  if(!o) return;
+  curOutfit=o;
+  const bg=o.imageURL?`url('${o.imageURL}') center top / cover no-repeat`:(GRADIENTS[Math.abs(id.charCodeAt(0))%GRADIENTS.length]);
+  document.getElementById('dimg').style.background=bg;
+  document.getElementById('dsavebtn').textContent=userSaves.has(id)?'♥':'♡';
+  const tags=(o.tags||[]).map(t=>`<span style="font-size:9px;color:rgba(201,169,110,.55)">${t}</span>`).join(' ');
+  const prods=(o.products||[]).map(p=>`
+    <div class="pcard">
+      <div class="pthumb" style="${p.imageURL?`background-image:url('${p.imageURL}')`:''}"></div>
+      <div class="pinfo">
+        <div class="pbrand">${p.brand||''}</div>
+        <div class="pname">${p.name||'Item'}</div>
+        <div class="pprice">${p.price||''}</div>
+      </div>
+      <button class="buybtn">Shop</button>
+    </div>`).join('');
+  document.getElementById('dinfo').innerHTML=`
+    <div class="d-brand">${o.brand||''} · ${o.category||''}</div>
+    <div class="d-name">${o.title||'Untitled'}</div>
+    <div class="d-meta">
+      <span class="d-stat">♥ ${(o.likes||0).toLocaleString()}</span>
+      <span class="d-stat">⊕ ${(o.saves||0).toLocaleString()} saves</span>
+      <span class="d-stat">👁 ${(o.views||0).toLocaleString()}</span>
+    </div>
+    <div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap">${tags}</div>
+    <div class="d-desc">${o.description||''}</div>
+    ${prods?`<div class="sec-ttl">Products in this look</div>${prods}`:''}
+    <div style="height:20px"></div>`;
+  document.getElementById('dscroll').scrollTop=0;
+  db.collection('outfits').doc(id).update({views:firebase.firestore.FieldValue.increment(1)}).catch(()=>{});
+  goTo('detail');
+}
+
+// ─── WISHLIST ───
+async function renderWishlist(){
+  const grid=document.getElementById('wishGrid');
+  const saved=allOutfits.filter(o=>userSaves.has(o.id));
+  document.getElementById('wishSub').textContent=saved.length?`${saved.length} piece${saved.length!==1?'s':''} saved`:'Your moodboard awaits…';
+  if(!saved.length){
+    grid.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:60px 20px;font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--muted2);font-style:italic">Save outfits from the feed</div>`;
+    return;
+  }
+  grid.innerHTML=saved.map((o,i)=>{
+    const bg=o.imageURL?`url('${o.imageURL}')`:(GRADIENTS[i%GRADIENTS.length]);
+    return `<div class="wcard" style="animation-delay:${i*.07}s" onclick="openDetail('${o.id}')">
+      <div class="wimg" style="background-image:${bg};background-color:var(--bg3)"></div>
+      <div class="wbody"><div class="wname">${o.title||'Untitled'}</div><div class="wprice">${o.price||''}</div></div>
+      <div class="wdel" onclick="event.stopPropagation();toggleSave(null,'${o.id}').then(()=>renderWishlist())">✕</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── PROFILE ───
+async function loadUserProfile(){
+  if(!curUser) return;
+  document.getElementById('pname').textContent=curUser.displayName||'User';
+  document.getElementById('phandle').textContent='@'+(curUser.displayName||'user').toLowerCase().replace(/\s+/,'')+'·btrendy';
+  const init=(curUser.displayName||'?')[0].toUpperCase();
+  document.getElementById('pavatar').textContent=init;
+  const snap=await db.collection('outfits').where('creatorId','==',curUser.uid).get();
+  document.getElementById('poutfits').textContent=snap.size;
+  document.getElementById('psaves').textContent=userSaves.size;
+  let totalViews=0;
+  const grid=document.getElementById('pgrid');
+  grid.innerHTML=snap.docs.slice(0,9).map(d=>{
+    const o=d.data();
+    totalViews+=(o.views||0);
+    const bg=o.imageURL?`url('${o.imageURL}') center/cover`:(GRADIENTS[Math.floor(Math.random()*GRADIENTS.length)]);
+    return `<div class="pgrid-item" style="background:${bg}" onclick="openDetail('${d.id}')"></div>`;
+  }).join('');
+  if(!snap.size) grid.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:20px;font-size:13px;color:var(--muted2)">No outfits yet</div>`;
+  document.getElementById('pviews').textContent=totalViews>999?(totalViews/1000).toFixed(1)+'k':totalViews;
+}
+
+// ─── UPLOAD ───
+function openUpload(){document.getElementById('uploadModal').classList.remove('off');}
+function closeUpload(){
+  document.getElementById('uploadModal').classList.add('off');
+  document.getElementById('mprev').style.backgroundImage='';
+  document.getElementById('pickIcon').style.display='';
+  document.getElementById('pickText').style.display='';
+  document.getElementById('uprogWrap').style.display='none';
+  document.getElementById('uprogBar').style.width='0';
+  document.getElementById('publishBtn').textContent='Publish to Feed →';
+  document.getElementById('publishBtn').disabled=false;
+  selectedFile=null;
+  ['utitle','ubrand','uprice','udesc','utags'].forEach(id=>document.getElementById(id).value='');
+}
+function previewFile(inp){
+  const f=inp.files[0]; if(!f) return;
+  selectedFile=f;
+  const r=new FileReader();
+  r.onload=e=>{
+    document.getElementById('mprev').style.backgroundImage=`url('${e.target.result}')`;
+    document.getElementById('pickIcon').style.display='none';
+    document.getElementById('pickText').style.display='none';
+  };
+  r.readAsDataURL(f);
+}
+async function publishOutfit(){
+  const title=document.getElementById('utitle').value.trim();
+  if(!title){showToast('Please add an outfit title');return;}
+  if(!selectedFile){showToast('Please select a photo');return;}
+  const btn=document.getElementById('publishBtn');
+  btn.disabled=true; btn.textContent='Uploading…';
+  const progWrap=document.getElementById('uprogWrap');
+  const progBar=document.getElementById('uprogBar');
+  progWrap.style.display='block';
+  try{
+    const outfitId=db.collection('outfits').doc().id;
+    const storRef=storage.ref(`outfits/${outfitId}/hero.jpg`);
+    const task=storRef.put(selectedFile);
+    task.on('state_changed',snap=>{
+      const pct=Math.round((snap.bytesTransferred/snap.totalBytes)*100);
+      progBar.style.width=pct+'%';
+    });
+    await task;
+    const url=await storRef.getDownloadURL();
+    const rawTags=document.getElementById('utags').value.trim();
+    const tags=rawTags?rawTags.split(/\s+/).filter(t=>t.startsWith('#')):[];
+    await db.collection('outfits').doc(outfitId).set({
+      title,
+      brand:document.getElementById('ubrand').value.trim(),
+      category:document.getElementById('ucat').value,
+      price:document.getElementById('uprice').value.trim(),
+      description:document.getElementById('udesc').value.trim(),
+      tags,imageURL:url,
+      creatorId:curUser.uid,
+      creatorName:curUser.displayName||'User',
+      saves:0,views:0,likes:0,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await db.collection('users').doc(curUser.uid).update({outfits:firebase.firestore.FieldValue.increment(1)}).catch(()=>{});
+    closeUpload();
+    showToast('Your look is <b>live</b> — everyone can see it now ✦');
+    await loadUserProfile();
+  } catch(e){
+    showToast('Upload failed — check Storage rules');
+    console.error(e);
+    btn.disabled=false; btn.textContent='Publish to Feed →';
+  }
+}
+
+// ─── NAVIGATION ───
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>{
+    s.classList.remove('off','back');
+    if(s.id!==id) s.classList.add('off');
+  });
+  curScreen=id;
+}
+function goTo(id){
+  const cur=document.getElementById(curScreen);
+  const next=document.getElementById(id);
+  if(!next||id===curScreen) return;
+  screenStack.push(curScreen);
+  cur.classList.add('back');
+  next.classList.remove('off','back');
+  curScreen=id;
+  if(id==='wishlist') renderWishlist();
+  if(id==='profile') loadUserProfile();
+  setTimeout(()=>cur.classList.add('off'),380);
+}
+function goBack(){
+  if(!screenStack.length) return;
+  const prev=screenStack.pop();
+  const cur=document.getElementById(curScreen);
+  const back=document.getElementById(prev);
+  cur.classList.add('off');
+  back.classList.remove('off','back');
+  curScreen=prev;
+}
+function navTo(id,el){
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
+  el.classList.add('on');
+  screenStack=[];
+  goTo(id);
+}
+
+// ─── TOAST ───
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  document.getElementById('ttext').innerHTML=msg;
+  t.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),3600);
+}
+
+// ─── NOTIF BTN ───
+document.getElementById('notifBtn').addEventListener('click',()=>{
+  showToast('Real-time notifications active ✦');
+});
+</script>
+</body>
+</html>
